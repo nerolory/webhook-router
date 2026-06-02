@@ -1,0 +1,159 @@
+services:
+  app:
+    build:
+      context: ./docker/php-fpm
+    container_name: project1-app
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+      - vendor:/var/www/html/vendor
+      - node_modules:/var/www/html/demo-shop/node_modules
+      - bootstrap_cache:/var/www/html/demo-shop/bootstrap/cache
+      - storage_framework:/var/www/html/demo-shop/storage/framework
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - DB_CONNECTION=pgsql
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_DATABASE=demo_shop
+      - DB_USERNAME=demo
+      - DB_PASSWORD=secret
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - QUEUE_CONNECTION=redis
+      - WEBHOOK_URL=http://host.docker.internal:8080
+      - APP_ENV=local
+      - LOG_LEVEL=debug
+      - ENABLE_DEBUG_LOGGING=true
+    networks:
+      - project1
+
+  nginx:
+    build:
+      context: ./docker/nginx
+    container_name: project1-nginx
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/var/www/html
+      - vendor:/var/www/html/vendor
+    depends_on:
+      - app
+      - node
+    networks:
+      - project1
+
+  node:
+    image: node:20-alpine
+    container_name: project1-node
+    working_dir: /var/www/html/demo-shop
+    volumes:
+      - .:/var/www/html
+      - node_modules:/var/www/html/demo-shop/node_modules
+      - node-vite-cache:/var/www/html/demo-shop/node_modules/.vite
+    ports:
+      - "5173:5173"
+    command: sh -c "if [ -f package.json ]; then npm run dev -- --host 0.0.0.0; else tail -f /dev/null; fi"
+    networks:
+      - project1
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: project1-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=demo_shop
+      - POSTGRES_USER=demo
+      - POSTGRES_PASSWORD=secret
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo_shop"]
+      interval: 2s
+      timeout: 2s
+      retries: 3
+    networks:
+      - project1
+
+  redis:
+    image: redis:7-alpine
+    container_name: project1-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 3
+    networks:
+      - project1
+
+  queue:
+    build:
+      context: ./docker/php-fpm
+    container_name: project1-queue
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - DB_CONNECTION=pgsql
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_DATABASE=demo_shop
+      - DB_USERNAME=demo
+      - DB_PASSWORD=secret
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - QUEUE_CONNECTION=redis
+      - WEBHOOK_URL=http://host.docker.internal:8080
+      - APP_ENV=local
+      - LOG_LEVEL=debug
+      - ENABLE_DEBUG_LOGGING=true
+    command: php /var/www/html/demo-shop/artisan queue:work --sleep=3 --tries=3
+    networks:
+      - project1
+
+  webhook-mock:
+    build:
+      context: ./docker/webhook-mock
+    container_name: project1-webhook-mock
+    ports:
+      - "8081:8081"
+    environment:
+      - TARGET_URL=http://nginx:8080/api/webhooks/
+    depends_on:
+      - nginx
+    networks:
+      - project1
+
+volumes:
+  postgres-data:
+  redis-data:
+  node-vite-cache:
+  vendor:
+  node_modules:
+  bootstrap_cache:
+  storage_framework:
+
+networks:
+  project1:
+    driver: bridge

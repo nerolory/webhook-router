@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@inertiajs/vue3": "^1.0.14",
+    "@vitejs/plugin-vue": "^5.0.4",
+    "laravel-vite-plugin": "^1.0.0",
+    "sass": "^1.77.8",
+    "vite": "^5.3.1",
+    "vue": "^3.4.31"
+  },
+  "dependencies": {
+    "pusher-js": "^8.5.0"
+  }
+}
