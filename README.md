@@ -1,4 +1,4 @@
-# Project 1
+# webhook-router
 
 Демонстрационный проект для пакета `nerolory/webhook-router` — framework-agnostic Composer-пакета для валидации и маршрутизации вебхуков с верификацией подписи, IP-белым списком и rate limiting.
 

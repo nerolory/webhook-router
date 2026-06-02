@@ -1,4 +1,4 @@
-# Project 1
+# webhook-router
 
 Demo project for the `nerolory/webhook-router` package — a framework-agnostic Composer package for validating and routing webhooks with signature verification, IP whitelisting, and rate limiting.
 
